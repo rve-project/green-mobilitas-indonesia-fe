@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import { api } from "@/lib/api";
+import clsx from "clsx";
 import { Barang, CompanyProfile, Invoice, Kendaraan, Pelanggan, Pembelian, Supplier } from "@/lib/types";
 import { formatDate, formatDateLong, formatRupiah } from "@/lib/format";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
@@ -15,6 +16,17 @@ function barisItem(items: { itemId: string; qty: number; hargaSatuan: number }[]
   const qty = lines.reduce((sum, l) => sum + l.qty, 0);
   const hargaSatuan = lines[0]?.hargaSatuan ?? 0;
   return { qty, hargaSatuan };
+}
+
+const STATUS_PEMBAYARAN_CONFIG: Record<Invoice["statusPembayaran"], { label: string; className: string }> = {
+  lunas: { label: "Lunas", className: "bg-emerald-50 text-emerald-600" },
+  belum_dibayar: { label: "Belum Dibayar", className: "bg-red-50 text-red-500" },
+  dibayar_setengah: { label: "Dibayar Setengah", className: "bg-amber-50 text-amber-600" },
+};
+
+function PembayaranBadge({ status }: { status: Invoice["statusPembayaran"] }) {
+  const { label, className } = STATUS_PEMBAYARAN_CONFIG[status];
+  return <span className={clsx("inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold", className)}>{label}</span>;
 }
 
 export default function CetakRiwayatBarangPage() {
@@ -102,13 +114,14 @@ export default function CetakRiwayatBarangPage() {
         sheets: [
           {
             name: "Riwayat Penjualan",
-            headers: ["Kode Invoice", "Pelanggan", "Plat Nomor", "Tanggal", "Qty", "Harga Satuan"],
+            headers: ["Kode Invoice", "Pelanggan", "Plat Nomor", "Status", "Tanggal", "Qty", "Harga Satuan"],
             rows: riwayatPenjualan.map((inv) => {
               const { qty, hargaSatuan } = barisItem(inv.items, barang!.id);
               return [
                 inv.kode,
                 pelangganList.find((p) => p.id === inv.pelangganId)?.nama ?? "-",
                 platNomor(inv),
+                STATUS_PEMBAYARAN_CONFIG[inv.statusPembayaran].label,
                 formatDateLong(inv.tanggal),
                 qty,
                 hargaSatuan,
@@ -117,10 +130,17 @@ export default function CetakRiwayatBarangPage() {
           },
           {
             name: "Riwayat Pembelian",
-            headers: ["Kode Pembelian", "Supplier", "Tanggal", "Qty", "Harga Satuan"],
+            headers: ["Kode Pembelian", "Supplier", "Status", "Tanggal", "Qty", "Harga Satuan"],
             rows: riwayatPembelian.map((p) => {
               const { qty, hargaSatuan } = barisItem(p.items, barang!.id);
-              return [p.kode, supplierList.find((s) => s.id === p.supplierId)?.nama ?? "-", formatDateLong(p.tanggal), qty, hargaSatuan];
+              return [
+                p.kode,
+                supplierList.find((s) => s.id === p.supplierId)?.nama ?? "-",
+                STATUS_PEMBAYARAN_CONFIG[p.statusPembayaran].label,
+                formatDateLong(p.tanggal),
+                qty,
+                hargaSatuan,
+              ];
             }),
           },
         ],
@@ -227,6 +247,7 @@ export default function CetakRiwayatBarangPage() {
                 <th className="px-2 py-1.5 font-semibold">Kode Invoice</th>
                 <th className="px-2 py-1.5 font-semibold">Pelanggan</th>
                 <th className="px-2 py-1.5 font-semibold">Plat Nomor</th>
+                <th className="px-2 py-1.5 font-semibold">Status</th>
                 <th className="px-2 py-1.5 font-semibold">Tanggal</th>
                 <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
                 <th className="px-2 py-1.5 text-right font-semibold">Harga Satuan</th>
@@ -240,6 +261,9 @@ export default function CetakRiwayatBarangPage() {
                     <td className="px-2 py-1.5 font-medium text-zinc-900">{inv.kode}</td>
                     <td className="px-2 py-1.5 text-zinc-700">{pelangganList.find((p) => p.id === inv.pelangganId)?.nama ?? "-"}</td>
                     <td className="px-2 py-1.5 text-zinc-700">{platNomor(inv)}</td>
+                    <td className="px-2 py-1.5">
+                      <PembayaranBadge status={inv.statusPembayaran} />
+                    </td>
                     <td className="px-2 py-1.5 text-zinc-500">{formatDateLong(inv.tanggal)}</td>
                     <td className="px-2 py-1.5 text-right text-zinc-700">{qty}</td>
                     <td className="px-2 py-1.5 text-right text-zinc-700">{formatRupiah(hargaSatuan)}</td>
@@ -259,6 +283,7 @@ export default function CetakRiwayatBarangPage() {
               <tr className="bg-green-600 text-white">
                 <th className="px-2 py-1.5 font-semibold">Kode Pembelian</th>
                 <th className="px-2 py-1.5 font-semibold">Supplier</th>
+                <th className="px-2 py-1.5 font-semibold">Status</th>
                 <th className="px-2 py-1.5 font-semibold">Tanggal</th>
                 <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
                 <th className="px-2 py-1.5 text-right font-semibold">Harga Satuan</th>
@@ -271,6 +296,9 @@ export default function CetakRiwayatBarangPage() {
                   <tr key={p.id} className="border-b border-zinc-100">
                     <td className="px-2 py-1.5 font-medium text-zinc-900">{p.kode}</td>
                     <td className="px-2 py-1.5 text-zinc-700">{supplierList.find((s) => s.id === p.supplierId)?.nama ?? "-"}</td>
+                    <td className="px-2 py-1.5">
+                      <PembayaranBadge status={p.statusPembayaran} />
+                    </td>
                     <td className="px-2 py-1.5 text-zinc-500">{formatDateLong(p.tanggal)}</td>
                     <td className="px-2 py-1.5 text-right text-zinc-700">{qty}</td>
                     <td className="px-2 py-1.5 text-right text-zinc-700">{formatRupiah(hargaSatuan)}</td>

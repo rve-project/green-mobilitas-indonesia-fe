@@ -109,6 +109,17 @@ function StatusBadge({ aktif }: { aktif: boolean }) {
   );
 }
 
+const STATUS_PEMBAYARAN_CONFIG: Record<Invoice["statusPembayaran"], { label: string; className: string }> = {
+  lunas: { label: "Lunas", className: "bg-emerald-50 text-emerald-600" },
+  belum_dibayar: { label: "Belum Dibayar", className: "bg-red-50 text-red-500" },
+  dibayar_setengah: { label: "Dibayar Setengah", className: "bg-amber-50 text-amber-600" },
+};
+
+function PembayaranBadge({ status }: { status: Invoice["statusPembayaran"] }) {
+  const { label, className } = STATUS_PEMBAYARAN_CONFIG[status];
+  return <span className={clsx("inline-flex rounded-full px-2.5 py-1 text-xs font-semibold", className)}>{label}</span>;
+}
+
 // ---------------- Barang ----------------
 
 interface BarangDetailPanelProps {
@@ -305,6 +316,7 @@ export function BarangDetailPanel({
                     <th className="px-3 py-2 font-medium">Kode</th>
                     <th className="px-3 py-2 font-medium">Pelanggan</th>
                     <th className="px-3 py-2 font-medium">Plat Nomor</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
                     <th className="px-3 py-2 font-medium">Tanggal</th>
                     <th className="px-3 py-2 text-right font-medium">Qty</th>
                     <th className="px-3 py-2 text-right font-medium">Harga</th>
@@ -327,6 +339,9 @@ export function BarangDetailPanel({
                           {pelangganList.find((p) => p.id === inv.pelangganId)?.nama ?? "-"}
                         </td>
                         <td className="px-3 py-2 text-zinc-700">{platNomor(inv)}</td>
+                        <td className="px-3 py-2">
+                          <PembayaranBadge status={inv.statusPembayaran} />
+                        </td>
                         <td className="px-3 py-2 text-zinc-500">{formatDateLong(inv.tanggal)}</td>
                         <td className="px-3 py-2 text-right text-zinc-700">{qty}</td>
                         <td className="px-3 py-2 text-right text-zinc-700">{formatRupiah(hargaSatuan)}</td>
@@ -361,6 +376,7 @@ export function BarangDetailPanel({
                   <tr className="border-b border-zinc-100 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-400">
                     <th className="px-3 py-2 font-medium">Kode</th>
                     <th className="px-3 py-2 font-medium">Supplier</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
                     <th className="px-3 py-2 font-medium">Tanggal</th>
                     <th className="px-3 py-2 text-right font-medium">Qty</th>
                     <th className="px-3 py-2 text-right font-medium">Harga</th>
@@ -381,6 +397,9 @@ export function BarangDetailPanel({
                         </td>
                         <td className="px-3 py-2 text-zinc-700">
                           {supplierList.find((s) => s.id === p.supplierId)?.nama ?? "-"}
+                        </td>
+                        <td className="px-3 py-2">
+                          <PembayaranBadge status={p.statusPembayaran} />
                         </td>
                         <td className="px-3 py-2 text-zinc-500">{formatDateLong(p.tanggal)}</td>
                         <td className="px-3 py-2 text-right text-zinc-700">{qty}</td>
