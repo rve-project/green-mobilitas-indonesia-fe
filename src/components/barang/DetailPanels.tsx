@@ -177,6 +177,16 @@ export function BarangDetailPanel({
     return { qty, hargaSatuan };
   }
 
+  // Based on the item's CURRENT harga beli -- there's no per-sale historical cost tracked
+  // anywhere in this app (same simplification "Margin %" in Harga per Unit above already uses),
+  // so this is an approximation when the cost price has changed since some of these sales.
+  function totalKeuntungan(invoices: Invoice[]) {
+    return invoices.reduce((sum, inv) => {
+      const { qty, hargaSatuan } = baris(inv.items);
+      return sum + (hargaSatuan - barang.hargaBeli) * qty;
+    }, 0);
+  }
+
   function platNomor(inv: Invoice) {
     return (
       kendaraanList
@@ -303,6 +313,21 @@ export function BarangDetailPanel({
           Cetak / Export
         </Link>
       </div>
+
+      {riwayatPenjualan.length > 0 && (
+        <div className="rounded-lg bg-zinc-50 px-3 py-2.5">
+          <p className="text-xs text-zinc-500">Total Keuntungan Bersih Penjualan</p>
+          <p
+            className={clsx(
+              "mt-0.5 text-base font-bold",
+              totalKeuntungan(riwayatPenjualan) >= 0 ? "text-emerald-600" : "text-red-600"
+            )}
+          >
+            {formatRupiah(totalKeuntungan(riwayatPenjualan))}
+          </p>
+          <p className="mt-0.5 text-[11px] text-zinc-400">Dihitung dari harga beli saat ini ({formatRupiah(barang.hargaBeli)}/unit)</p>
+        </div>
+      )}
 
       <Section title={`Riwayat Penjualan (${riwayatPenjualan.length})`}>
         {riwayatPenjualan.length === 0 ? (

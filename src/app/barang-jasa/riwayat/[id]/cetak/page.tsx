@@ -74,6 +74,14 @@ export default function CetakRiwayatBarangPage() {
     .filter((p) => p.items.some((i) => i.itemId === barang.id))
     .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
 
+  // Based on the item's CURRENT harga beli -- there's no per-sale historical cost tracked
+  // anywhere in this app, so this is an approximation when the cost price has changed since
+  // some of these sales.
+  const totalKeuntungan = riwayatPenjualan.reduce((sum, inv) => {
+    const { qty, hargaSatuan } = barisItem(inv.items, barang.id);
+    return sum + (hargaSatuan - barang.hargaBeli) * qty;
+  }, 0);
+
   function platNomor(inv: Invoice) {
     return (
       kendaraanList
@@ -114,19 +122,23 @@ export default function CetakRiwayatBarangPage() {
         sheets: [
           {
             name: "Riwayat Penjualan",
-            headers: ["Kode Invoice", "Pelanggan", "Plat Nomor", "Status", "Tanggal", "Qty", "Harga Satuan"],
-            rows: riwayatPenjualan.map((inv) => {
-              const { qty, hargaSatuan } = barisItem(inv.items, barang!.id);
-              return [
-                inv.kode,
-                pelangganList.find((p) => p.id === inv.pelangganId)?.nama ?? "-",
-                platNomor(inv),
-                STATUS_PEMBAYARAN_CONFIG[inv.statusPembayaran].label,
-                formatDateLong(inv.tanggal),
-                qty,
-                hargaSatuan,
-              ];
-            }),
+            headers: ["Kode Invoice", "Pelanggan", "Plat Nomor", "Status", "Tanggal", "Qty", "Harga Satuan", "Keuntungan"],
+            rows: [
+              ...riwayatPenjualan.map((inv) => {
+                const { qty, hargaSatuan } = barisItem(inv.items, barang!.id);
+                return [
+                  inv.kode,
+                  pelangganList.find((p) => p.id === inv.pelangganId)?.nama ?? "-",
+                  platNomor(inv),
+                  STATUS_PEMBAYARAN_CONFIG[inv.statusPembayaran].label,
+                  formatDateLong(inv.tanggal),
+                  qty,
+                  hargaSatuan,
+                  (hargaSatuan - barang!.hargaBeli) * qty,
+                ];
+              }),
+              ["", "", "", "", "", "", "Total Keuntungan Bersih", totalKeuntungan],
+            ],
           },
           {
             name: "Riwayat Pembelian",
@@ -222,7 +234,7 @@ export default function CetakRiwayatBarangPage() {
 
         <div className="mt-2 h-[3px] w-full bg-green-600" />
 
-        <div className="mt-4 grid grid-cols-3 gap-3">
+        <div className="mt-4 grid grid-cols-4 gap-3">
           <div className="rounded-lg border border-zinc-200 p-2.5">
             <p className="text-[10px] text-zinc-500">Total Transaksi Penjualan</p>
             <p className="mt-0.5 text-[13px] font-bold text-zinc-900">{riwayatPenjualan.length}</p>
@@ -235,7 +247,16 @@ export default function CetakRiwayatBarangPage() {
             <p className="text-[10px] text-zinc-500">Stok Saat Ini</p>
             <p className="mt-0.5 text-[13px] font-bold text-zinc-900">{barang.stok}</p>
           </div>
+          <div className="rounded-lg border border-zinc-200 p-2.5">
+            <p className="text-[10px] text-zinc-500">Total Keuntungan Bersih</p>
+            <p className={clsx("mt-0.5 text-[13px] font-bold", totalKeuntungan >= 0 ? "text-emerald-600" : "text-red-600")}>
+              {formatRupiah(totalKeuntungan)}
+            </p>
+          </div>
         </div>
+        <p className="mt-1.5 text-[10px] text-zinc-400">
+          *Keuntungan dihitung dari harga beli saat ini ({formatRupiah(barang.hargaBeli)}/unit), bukan harga beli historis per transaksi.
+        </p>
 
         <p className="mt-5 text-[13px] font-bold text-zinc-900">Riwayat Penjualan ({riwayatPenjualan.length})</p>
         {riwayatPenjualan.length === 0 ? (
@@ -251,11 +272,13 @@ export default function CetakRiwayatBarangPage() {
                 <th className="px-2 py-1.5 font-semibold">Tanggal</th>
                 <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
                 <th className="px-2 py-1.5 text-right font-semibold">Harga Satuan</th>
+                <th className="px-2 py-1.5 text-right font-semibold">Keuntungan</th>
               </tr>
             </thead>
             <tbody>
               {riwayatPenjualan.map((inv) => {
                 const { qty, hargaSatuan } = barisItem(inv.items, barang.id);
+                const keuntungan = (hargaSatuan - barang.hargaBeli) * qty;
                 return (
                   <tr key={inv.id} className="border-b border-zinc-100">
                     <td className="px-2 py-1.5 font-medium text-zinc-900">{inv.kode}</td>
@@ -267,10 +290,23 @@ export default function CetakRiwayatBarangPage() {
                     <td className="px-2 py-1.5 text-zinc-500">{formatDateLong(inv.tanggal)}</td>
                     <td className="px-2 py-1.5 text-right text-zinc-700">{qty}</td>
                     <td className="px-2 py-1.5 text-right text-zinc-700">{formatRupiah(hargaSatuan)}</td>
+                    <td className={clsx("px-2 py-1.5 text-right font-medium", keuntungan >= 0 ? "text-emerald-600" : "text-red-600")}>
+                      {formatRupiah(keuntungan)}
+                    </td>
                   </tr>
                 );
               })}
             </tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={7} className="px-2 py-1.5 text-right font-semibold text-zinc-900">
+                  Total Keuntungan Bersih
+                </td>
+                <td className={clsx("px-2 py-1.5 text-right font-bold", totalKeuntungan >= 0 ? "text-emerald-600" : "text-red-600")}>
+                  {formatRupiah(totalKeuntungan)}
+                </td>
+              </tr>
+            </tfoot>
           </table>
         )}
 
