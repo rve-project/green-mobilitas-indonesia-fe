@@ -7,14 +7,29 @@ import { Download, FileSpreadsheet, Printer } from "lucide-react";
 import { api } from "@/lib/api";
 import clsx from "clsx";
 import { Barang, CompanyProfile, Invoice, Kendaraan, Pelanggan, Pembelian, Supplier } from "@/lib/types";
-import { formatDate, formatDateLong, formatRupiah } from "@/lib/format";
+import { formatDate, formatDateLong, formatRupiah, hitungTotalSetelahDiskon } from "@/lib/format";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { downloadElementAsPdf, openElementAsPdf } from "@/lib/pdfExport";
 
-function barisItem(items: { itemId: string; qty: number; hargaSatuan: number }[], barangId: string) {
-  const lines = items.filter((i) => i.itemId === barangId);
+// Net of BOTH the per-item discount (diskonTipe/diskonPersen/diskonRp on the line itself) and
+// the invoice/pembelian-wide "potongan global" (prorated across items by each item's share of
+// the pre-global-discount subtotal, via subtotal/dpp -- exact when the document has only this
+// one item, an approximation otherwise since global discounts aren't allocated per-item
+// anywhere in this app's data model). Using the raw hargaSatuan was the bug this replaced: it's
+// the pre-discount list price, so every sale showed the same "profit" regardless of whatever
+// discount that specific transaction actually got.
+function barisItem(doc: Invoice | Pembelian, barangId: string) {
+  const lines = doc.items.filter((i) => i.itemId === barangId);
   const qty = lines.reduce((sum, l) => sum + l.qty, 0);
-  const hargaSatuan = lines[0]?.hargaSatuan ?? 0;
+  const lineNetTotal = lines.reduce(
+    (sum, l) => sum + hitungTotalSetelahDiskon(l.qty * l.hargaSatuan, l.diskonTipe, l.diskonPersen, l.diskonRp ?? 0),
+    0
+  );
+  const subtotal = doc.subtotal ?? doc.total;
+  const dpp = doc.dpp ?? subtotal;
+  const globalFactor = subtotal > 0 ? dpp / subtotal : 1;
+  const netTotal = lineNetTotal * globalFactor;
+  const hargaSatuan = qty > 0 ? netTotal / qty : 0;
   return { qty, hargaSatuan };
 }
 
@@ -78,7 +93,7 @@ export default function CetakRiwayatBarangPage() {
   // anywhere in this app, so this is an approximation when the cost price has changed since
   // some of these sales.
   const totalKeuntungan = riwayatPenjualan.reduce((sum, inv) => {
-    const { qty, hargaSatuan } = barisItem(inv.items, barang.id);
+    const { qty, hargaSatuan } = barisItem(inv, barang.id);
     return sum + (hargaSatuan - barang.hargaBeli) * qty;
   }, 0);
 
@@ -125,7 +140,7 @@ export default function CetakRiwayatBarangPage() {
             headers: ["Kode Invoice", "Pelanggan", "Plat Nomor", "Status", "Tanggal", "Qty", "Harga Satuan", "Keuntungan"],
             rows: [
               ...riwayatPenjualan.map((inv) => {
-                const { qty, hargaSatuan } = barisItem(inv.items, barang!.id);
+                const { qty, hargaSatuan } = barisItem(inv, barang!.id);
                 return [
                   inv.kode,
                   pelangganList.find((p) => p.id === inv.pelangganId)?.nama ?? "-",
@@ -144,7 +159,7 @@ export default function CetakRiwayatBarangPage() {
             name: "Riwayat Pembelian",
             headers: ["Kode Pembelian", "Supplier", "Status", "Tanggal", "Qty", "Harga Satuan"],
             rows: riwayatPembelian.map((p) => {
-              const { qty, hargaSatuan } = barisItem(p.items, barang!.id);
+              const { qty, hargaSatuan } = barisItem(p, barang!.id);
               return [
                 p.kode,
                 supplierList.find((s) => s.id === p.supplierId)?.nama ?? "-",
@@ -277,7 +292,7 @@ export default function CetakRiwayatBarangPage() {
             </thead>
             <tbody>
               {riwayatPenjualan.map((inv) => {
-                const { qty, hargaSatuan } = barisItem(inv.items, barang.id);
+                const { qty, hargaSatuan } = barisItem(inv, barang.id);
                 const keuntungan = (hargaSatuan - barang.hargaBeli) * qty;
                 return (
                   <tr key={inv.id} className="border-b border-zinc-100">
@@ -327,7 +342,7 @@ export default function CetakRiwayatBarangPage() {
             </thead>
             <tbody>
               {riwayatPembelian.map((p) => {
-                const { qty, hargaSatuan } = barisItem(p.items, barang.id);
+                const { qty, hargaSatuan } = barisItem(p, barang.id);
                 return (
                   <tr key={p.id} className="border-b border-zinc-100">
                     <td className="px-2 py-1.5 font-medium text-zinc-900">{p.kode}</td>

@@ -7,7 +7,7 @@ import { Ban, CheckCircle2, Package, Pencil, Printer, Trash2, Wrench, X } from "
 import { api } from "@/lib/api";
 import { confirmDelete } from "@/lib/confirm";
 import { Barang, Invoice, Jasa, Kendaraan, Paket, PaketItem, Pelanggan, Pembelian, Supplier } from "@/lib/types";
-import { formatDateLong, formatRupiah } from "@/lib/format";
+import { formatDateLong, formatRupiah, hitungTotalSetelahDiskon } from "@/lib/format";
 import { hargaSatuanPaketItem, hitungHargaPaket, subtotalPaketItem } from "@/lib/paket";
 import { EmptyState } from "@/components/ui/Panel";
 import { Pagination, paginate } from "@/components/ui/Pagination";
@@ -170,10 +170,25 @@ export function BarangDetailPanel({
     [pembelianList, barang.id]
   );
 
-  function baris(items: { itemId: string; qty: number; hargaSatuan: number }[]) {
-    const lines = items.filter((i) => i.itemId === barang.id);
+  // Net of BOTH the per-item discount (diskonTipe/diskonPersen/diskonRp on the line itself)
+  // and the invoice/pembelian-wide "potongan global" (prorated across items by each item's
+  // share of the pre-global-discount subtotal, via subtotal/dpp -- exact when the document has
+  // only this one item, an approximation otherwise since global discounts aren't allocated
+  // per-item anywhere in this app's data model). Using the raw hargaSatuan here was the bug:
+  // it's the pre-discount list price, so every sale showed the same "profit" regardless of
+  // whatever discount that specific transaction actually got.
+  function baris(doc: Invoice | Pembelian) {
+    const lines = doc.items.filter((i) => i.itemId === barang.id);
     const qty = lines.reduce((sum, l) => sum + l.qty, 0);
-    const hargaSatuan = lines[0]?.hargaSatuan ?? 0;
+    const lineNetTotal = lines.reduce(
+      (sum, l) => sum + hitungTotalSetelahDiskon(l.qty * l.hargaSatuan, l.diskonTipe, l.diskonPersen, l.diskonRp ?? 0),
+      0
+    );
+    const subtotal = doc.subtotal ?? doc.total;
+    const dpp = doc.dpp ?? subtotal;
+    const globalFactor = subtotal > 0 ? dpp / subtotal : 1;
+    const netTotal = lineNetTotal * globalFactor;
+    const hargaSatuan = qty > 0 ? netTotal / qty : 0;
     return { qty, hargaSatuan };
   }
 
@@ -182,7 +197,7 @@ export function BarangDetailPanel({
   // so this is an approximation when the cost price has changed since some of these sales.
   function totalKeuntungan(invoices: Invoice[]) {
     return invoices.reduce((sum, inv) => {
-      const { qty, hargaSatuan } = baris(inv.items);
+      const { qty, hargaSatuan } = baris(inv);
       return sum + (hargaSatuan - barang.hargaBeli) * qty;
     }, 0);
   }
@@ -349,7 +364,7 @@ export function BarangDetailPanel({
                 </thead>
                 <tbody className="divide-y divide-zinc-50">
                   {paginate(riwayatPenjualan, penjualanPage, penjualanPageSize).map((inv) => {
-                    const { qty, hargaSatuan } = baris(inv.items);
+                    const { qty, hargaSatuan } = baris(inv);
                     return (
                       <tr key={inv.id} className="relative hover:bg-zinc-50">
                         <td className="px-3 py-2 font-semibold text-green-600">
@@ -409,7 +424,7 @@ export function BarangDetailPanel({
                 </thead>
                 <tbody className="divide-y divide-zinc-50">
                   {paginate(riwayatPembelian, pembelianPage, pembelianPageSize).map((p) => {
-                    const { qty, hargaSatuan } = baris(p.items);
+                    const { qty, hargaSatuan } = baris(p);
                     return (
                       <tr key={p.id} className="relative hover:bg-zinc-50">
                         <td className="px-3 py-2 font-semibold text-green-600">
