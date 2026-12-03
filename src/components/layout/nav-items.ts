@@ -52,6 +52,7 @@ export const navSections: NavSection[] = [
         module: "pembelian",
         children: [
           { label: "Faktur Pembelian", href: "/pembelian/faktur", icon: Package, module: "pembelian" },
+          { label: "Purchase Order / SPK", href: "/pembelian/po", icon: Package, module: "pembelian" },
           { label: "Retur Pembelian", href: "/pembelian/retur", icon: Package, module: "pembelian" },
           { label: "Hutang", href: "/pembelian/hutang", icon: Package, module: "pembelian" },
           { label: "Pengeluaran Lain", href: "/pembelian/pengeluaran-lain", icon: Package, module: "pembelian" },

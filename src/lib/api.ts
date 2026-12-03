@@ -18,6 +18,7 @@ import {
   Pembayaran,
   PembayaranHutang,
   Pembelian,
+  PurchaseOrder,
   PengeluaranLain,
   PajakSetting,
   PeriodeGaji,
@@ -456,6 +457,58 @@ export const api = {
     }
   ) => put<Pembelian>(`/pembelian/${id}`, data),
   deletePembelian: (id: string) => del<void>(`/pembelian/${id}`),
+  purchaseOrder: () => get<PurchaseOrder[]>("/purchase-order"),
+  getPurchaseOrder: (id: string) => get<PurchaseOrder>(`/purchase-order/${id}`),
+  createPurchaseOrder: (data: {
+    tanggalTerbit?: string;
+    targetSelesai?: string;
+    refPenawaran?: string;
+    supplierId?: string;
+    namaMitra: string;
+    alamatMitra?: string;
+    kontakMitra?: string;
+    upJabatan?: string;
+    kendaraanId?: string;
+    lokasiKerja?: string;
+    catatan?: string;
+    status?: PurchaseOrder["status"];
+    items: {
+      deskripsi: string;
+      qty: number;
+      satuan: string;
+      hargaSatuan: number;
+      diskonTipe?: DiskonTipe;
+      diskonPersen: number;
+      diskonRp?: number;
+    }[];
+  }) => post<PurchaseOrder>("/purchase-order", data),
+  updatePurchaseOrder: (
+    id: string,
+    data: Partial<{
+      tanggalTerbit: string;
+      targetSelesai: string;
+      refPenawaran: string;
+      supplierId: string;
+      namaMitra: string;
+      alamatMitra: string;
+      kontakMitra: string;
+      upJabatan: string;
+      kendaraanId: string;
+      lokasiKerja: string;
+      catatan: string;
+      status: PurchaseOrder["status"];
+      items: {
+        deskripsi: string;
+        qty: number;
+        satuan: string;
+        hargaSatuan: number;
+        diskonTipe?: DiskonTipe;
+        diskonPersen: number;
+        diskonRp?: number;
+      }[];
+    }>
+  ) => put<PurchaseOrder>(`/purchase-order/${id}`, data),
+  deletePurchaseOrder: (id: string) => del<void>(`/purchase-order/${id}`),
   createReturPembelian: (data: {
     pembelianId: string;
     tanggal?: string;

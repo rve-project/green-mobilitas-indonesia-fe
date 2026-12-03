@@ -335,6 +335,46 @@ export interface Pembelian {
   createdAt: string;
 }
 
+export type StatusPurchaseOrder = "draft" | "terbit" | "dibatalkan";
+
+/** Free-text line -- NOT tied to the Barang/Jasa catalog (unlike PembelianItem) since a PO/SPK
+ * can order anything from an external vendor, including services the internal Jasa catalog
+ * never models, and never touches stock. */
+export interface PurchaseOrderItem {
+  deskripsi: string;
+  qty: number;
+  satuan: string;
+  hargaSatuan: number;
+  diskonTipe?: DiskonTipe;
+  diskonPersen: number;
+  diskonRp?: number;
+}
+
+/** Purchase Order (pengadaan barang) / Surat Perintah Kerja (jasa ke vendor luar) -- one shared
+ * document shape/template for both, printed as "PURCHASE ORDER / SPK". */
+export interface PurchaseOrder {
+  id: string;
+  kode: string;
+  tanggalTerbit: string;
+  targetSelesai?: string;
+  refPenawaran?: string;
+  supplierId?: string;
+  namaMitra: string;
+  alamatMitra?: string;
+  kontakMitra?: string;
+  upJabatan?: string;
+  kendaraanId?: string;
+  lokasiKerja?: string;
+  items: PurchaseOrderItem[];
+  catatan?: string;
+  subtotal: number;
+  pajakPersen: number;
+  pajak: number;
+  total: number;
+  status: StatusPurchaseOrder;
+  createdAt: string;
+}
+
 export type StatusPenerimaanBarang = "draft" | "terposting";
 
 export interface PenerimaanBarangItem {
