@@ -86,34 +86,29 @@ export default function CetakPurchaseOrderPage() {
               </p>
             </div>
           </div>
-          <div className="text-right">
-            <p className="text-xl font-bold text-zinc-900">PURCHASE ORDER / SPK</p>
-            <p className="text-[11px] italic text-zinc-500">Pemesanan Barang / Surat Perintah Kerja Tindakan Jasa</p>
-          </div>
+          <p className="text-right text-xl font-bold text-zinc-900">PURCHASE ORDER / SPK</p>
         </div>
 
-        <div className="mt-3 grid grid-cols-[2fr_3fr] gap-3">
+        <div className="mt-3 grid grid-cols-[2fr_3fr_3fr] gap-3">
           <div className="rounded-lg border border-zinc-300 p-2.5 text-xs">
             <Row label="No. Dokumen" value={po.kode} bold />
             <Row label="Tanggal Terbit" value={formatDateFull(po.tanggalTerbit)} />
             <Row label="Target Selesai" value={po.targetSelesai ? formatDateFull(po.targetSelesai) : "-"} />
             <Row label="Ref. Penawaran" value={po.refPenawaran || "-"} />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border border-zinc-300 p-2.5 text-xs">
-              <p className="mb-1.5 font-bold text-zinc-900">KEPADA (VENDOR/SUPPLIER/PELAKSANA)</p>
-              <MiniField label="Nama Mitra" value={po.namaMitra} bold />
-              <MiniField label="Alamat" value={po.alamatMitra || "-"} />
-              <MiniField label="Kontak/WA" value={po.kontakMitra || "-"} />
-              <MiniField label="UP/Jabatan" value={po.upJabatan || "-"} />
-            </div>
-            <div className="rounded-lg border border-zinc-300 p-2.5 text-xs">
-              <p className="mb-1.5 font-bold text-zinc-900">DETAIL OBJEK/UNIT KERJA</p>
-              <MiniField label="No. Polisi" value={kendaraan?.platNomor || "-"} />
-              <MiniField label="Tipe/Model" value={kendaraan ? `${kendaraan.merk} ${kendaraan.model}` : "-"} />
-              <MiniField label="Warna" value={kendaraan?.warna || "-"} />
-              <MiniField label="Lokasi Kerja" value={po.lokasiKerja || "-"} />
-            </div>
+          <div className="rounded-lg border border-zinc-300 p-2.5 text-xs">
+            <p className="mb-1.5 font-bold text-zinc-900">KEPADA (VENDOR/SUPPLIER/PELAKSANA)</p>
+            <MiniField label="Nama Mitra" value={po.namaMitra} bold />
+            <MiniField label="Alamat" value={po.alamatMitra || "-"} />
+            <MiniField label="Kontak/WA" value={po.kontakMitra || "-"} />
+            <MiniField label="UP/Jabatan" value={po.upJabatan || "-"} />
+          </div>
+          <div className="rounded-lg border border-zinc-300 p-2.5 text-xs">
+            <p className="mb-1.5 font-bold text-zinc-900">DETAIL OBJEK/UNIT KERJA</p>
+            <MiniField label="No. Polisi" value={kendaraan?.platNomor || "-"} />
+            <MiniField label="Tipe/Model" value={kendaraan ? `${kendaraan.merk} ${kendaraan.model}` : "-"} />
+            <MiniField label="Warna" value={kendaraan?.warna || "-"} />
+            <MiniField label="Lokasi Kerja" value={po.lokasiKerja || "-"} />
           </div>
         </div>
 

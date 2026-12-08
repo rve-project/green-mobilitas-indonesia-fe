@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Calendar, Package, Plus, Save, Trash2, Truck } from "lucide-react";
 import { api } from "@/lib/api";
-import { Kendaraan, PajakSetting, PurchaseOrderItem, Supplier } from "@/lib/types";
+import { Kendaraan, PajakSetting, Pelanggan, PurchaseOrderItem, Supplier } from "@/lib/types";
 import { formatNumberId, formatRupiah, hitungTotalSetelahDiskon, parseNumberId } from "@/lib/format";
 import { Breadcrumb } from "@/components/ui/Breadcrumb";
 import { DiskonItemInput } from "@/components/ui/DiskonItemInput";
 import { IdSearchSelectField } from "@/components/ui/IdSearchSelectField";
 import { RupiahInput } from "@/components/ui/RupiahInput";
 import { DateInput } from "@/components/ui/DateInput";
+import { TambahSupplierModal } from "@/components/supplier/TambahSupplierModal";
+import { TambahKendaraanModal } from "@/components/pelanggan/TambahKendaraanModal";
 
 type WorkingItem = PurchaseOrderItem;
 
@@ -43,10 +45,12 @@ export function PurchaseOrderForm({ mode, purchaseOrderId }: PurchaseOrderFormPr
   const [kode, setKode] = useState<string | null>(null);
   const [supplierList, setSupplierList] = useState<Supplier[]>([]);
   const [kendaraanList, setKendaraanList] = useState<Kendaraan[]>([]);
+  const [pelangganList, setPelangganList] = useState<Pelanggan[]>([]);
   const [pajakSetting, setPajakSetting] = useState<PajakSetting | null>(null);
 
   const [supplierId, setSupplierId] = useState("");
   const [supplierPickerOpen, setSupplierPickerOpen] = useState(false);
+  const [showTambahSupplier, setShowTambahSupplier] = useState(false);
   const [namaMitra, setNamaMitra] = useState("");
   const [alamatMitra, setAlamatMitra] = useState("");
   const [kontakMitra, setKontakMitra] = useState("");
@@ -55,6 +59,12 @@ export function PurchaseOrderForm({ mode, purchaseOrderId }: PurchaseOrderFormPr
   const [kendaraanId, setKendaraanId] = useState("");
   const [kendaraanPickerOpen, setKendaraanPickerOpen] = useState(false);
   const [lokasiKerja, setLokasiKerja] = useState("");
+  // Kendaraan belongs to a Pelanggan (required field on the entity) -- creating a brand-new
+  // vehicle from this vendor-facing PO/SPK form still needs to know whose customer it is, so
+  // "Tambah Kendaraan" here is a 2-step flow: pick/search the Pelanggan first, then the usual
+  // TambahKendaraanModal for that id.
+  const [kendaraanAddStep, setKendaraanAddStep] = useState<"pelanggan" | "kendaraan" | null>(null);
+  const [kendaraanAddPelangganId, setKendaraanAddPelangganId] = useState("");
 
   const [tanggalTerbit, setTanggalTerbit] = useState(todayInputDate());
   const [targetSelesai, setTargetSelesai] = useState("");
@@ -70,6 +80,7 @@ export function PurchaseOrderForm({ mode, purchaseOrderId }: PurchaseOrderFormPr
   useEffect(() => {
     api.supplier().then(setSupplierList);
     api.kendaraan().then(setKendaraanList);
+    api.pelanggan().then(setPelangganList);
     api.getPajak().then(setPajakSetting);
   }, []);
 
@@ -219,6 +230,7 @@ export function PurchaseOrderForm({ mode, purchaseOrderId }: PurchaseOrderFormPr
                 value={supplierId}
                 onChange={(id) => id && pickSupplier(id)}
                 options={supplierList.map((s) => ({ id: s.id, label: s.nama, sublabel: s.telepon }))}
+                onAddNew={() => setShowTambahSupplier(true)}
                 placeholder="Cari nama supplier..."
               />
             )}
@@ -305,6 +317,7 @@ export function PurchaseOrderForm({ mode, purchaseOrderId }: PurchaseOrderFormPr
                     }
                   }}
                   options={kendaraanList.map((k) => ({ id: k.id, label: `${k.merk} ${k.model}`, sublabel: k.platNomor }))}
+                  onAddNew={() => setKendaraanAddStep("pelanggan")}
                   placeholder="Cari plat nomor / model..."
                 />
               )}
@@ -481,6 +494,62 @@ export function PurchaseOrderForm({ mode, purchaseOrderId }: PurchaseOrderFormPr
           </button>
         </div>
       </div>
+
+      {showTambahSupplier && (
+        <TambahSupplierModal
+          onClose={() => setShowTambahSupplier(false)}
+          onSaved={(s) => {
+            setSupplierList((prev) => [s, ...prev]);
+            setSupplierId(s.id);
+            setSupplierPickerOpen(false);
+            setNamaMitra(s.nama);
+            setAlamatMitra(s.alamat ?? "");
+            setKontakMitra(s.telepon || s.kontakPIC || "");
+            setUpJabatan(s.namaPIC ?? "");
+            setShowTambahSupplier(false);
+          }}
+        />
+      )}
+
+      {kendaraanAddStep === "pelanggan" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <p className="mb-1 text-sm font-semibold text-zinc-900">Kendaraan baru ini milik pelanggan mana?</p>
+            <p className="mb-3 text-xs text-zinc-400">Setiap kendaraan di sistem tercatat atas nama satu pelanggan.</p>
+            <IdSearchSelectField
+              value={kendaraanAddPelangganId}
+              onChange={(id) => {
+                if (id) {
+                  setKendaraanAddPelangganId(id);
+                  setKendaraanAddStep("kendaraan");
+                }
+              }}
+              options={pelangganList.map((p) => ({ id: p.id, label: p.nama, sublabel: p.telepon }))}
+              placeholder="Cari nama pelanggan..."
+            />
+            <button
+              type="button"
+              onClick={() => setKendaraanAddStep(null)}
+              className="mt-3 rounded-lg border border-zinc-200 px-4 py-2 text-sm font-semibold text-zinc-600 hover:bg-zinc-50"
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+      )}
+
+      {kendaraanAddStep === "kendaraan" && (
+        <TambahKendaraanModal
+          pelangganId={kendaraanAddPelangganId}
+          onClose={() => setKendaraanAddStep(null)}
+          onSaved={(k) => {
+            setKendaraanList((prev) => [k, ...prev]);
+            setKendaraanId(k.id);
+            setKendaraanPickerOpen(false);
+            setKendaraanAddStep(null);
+          }}
+        />
+      )}
     </div>
   );
 }
